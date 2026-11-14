@@ -1,3 +1,4 @@
+
 import { NextRequest, NextResponse } from "next/server";
 import dbConnect from "@/lib/mongodb";
 import Task from "@/models/Task";
@@ -9,7 +10,6 @@ export async function POST(request: NextRequest) {
     await dbConnect();
 
     const body = await request.json();
-
     const user = await getCurrentUser(request);
 
     if (!user) {
@@ -23,19 +23,37 @@ export async function POST(request: NextRequest) {
     }
 
     // ==============================
-    // Vérifier le client
+    // Vérifier le type de client
     // ==============================
 
-    const client = await Client.findById(body.client);
+    const isTemporaryClient = body.isTemporaryClient === true;
 
-    if (!client) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Client introuvable",
-        },
-        { status: 400 }
-      );
+    let clientId = null;
+
+    if (!isTemporaryClient) {
+      if (!body.client) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Veuillez sélectionner un client",
+          },
+          { status: 400 }
+        );
+      }
+
+      const client = await Client.findById(body.client);
+
+      if (!client) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Client introuvable",
+          },
+          { status: 400 }
+        );
+      }
+
+      clientId = client._id;
     }
 
     // ==============================
@@ -47,6 +65,20 @@ export async function POST(request: NextRequest) {
         {
           success: false,
           message: "Mode de paiement obligatoire",
+        },
+        { status: 400 }
+      );
+    }
+
+    // ==============================
+    // Vérifier la date limite
+    // ==============================
+
+    if (!body.dueDate || isNaN(new Date(body.dueDate).getTime())) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Date limite invalide",
         },
         { status: 400 }
       );
@@ -68,22 +100,19 @@ export async function POST(request: NextRequest) {
       }
 
       const tasks = body.services.map((service: any) => ({
-        client: body.client,
+        client: clientId,
+        isTemporaryClient,
 
         service: service._id,
 
-        clientPrice: service.clientPrice,
-
-        employeePrice: service.employeePrice,
+        clientPrice: service.clientPrice ?? 0,
+        employeePrice: service.employeePrice ?? 0,
 
         paymentMethod: body.paymentMethod,
-
         dueDate: body.dueDate,
-
         notes: body.notes || "",
 
         createdBy: user.id,
-
         status: "nouvelle",
       }));
 
@@ -99,9 +128,31 @@ export async function POST(request: NextRequest) {
     // Une seule tâche
     // ==============================
 
+    if (!body.service) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Veuillez sélectionner un service",
+        },
+        { status: 400 }
+      );
+    }
+
     const task = await Task.create({
       ...body,
+
+      // Ces valeurs sont imposées par le serveur
+      client: clientId,
+      isTemporaryClient,
       createdBy: user.id,
+
+      clientPrice: body.clientPrice ?? 0,
+      employeePrice: body.employeePrice ?? 0,
+
+      paymentMethod: body.paymentMethod,
+      dueDate: body.dueDate,
+
+      status: "nouvelle",
     });
 
     return NextResponse.json({

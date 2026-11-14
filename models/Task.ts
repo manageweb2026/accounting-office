@@ -8,11 +8,19 @@ import "./Modep";
 const TaskSchema = new Schema(
   {
     // الزبون
-    client: {
-      type: Schema.Types.ObjectId,
-      ref: "Client",
-      required: true,
-    },
+   // الزبون
+client: {
+  type: Schema.Types.ObjectId,
+  ref: "Client",
+  required: false,
+  default: null,
+},
+
+// هل المهمة تخص عميلاً مؤقتاً؟
+isTemporaryClient: {
+  type: Boolean,
+  default: false,
+},
 
     // الخدمة
     service: {

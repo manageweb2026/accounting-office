@@ -17,6 +17,8 @@ type Task = {
     lastName: string;
   } | null;
 
+  isTemporaryClient?: boolean;
+
   service: {
     name: string;
   } | null;
@@ -41,6 +43,18 @@ type Task = {
   status: string;
 
   dueDate: string;
+};
+
+
+type ClientOption = {
+  _id: string;
+  firstName: string;
+  lastName: string;
+};
+
+type ServiceOption = {
+  _id: string;
+  name: string;
 };
 
 export default function TasksPage() {
@@ -73,9 +87,28 @@ const [saving, setSaving] = useState(false);
     new Date().getFullYear()
   );
 
-  const [paymentMethods, setPaymentMethods] = useState<
-  { _id: string; name: string }[]
+ const [paymentMethods, setPaymentMethods] = useState<
+  { _id: string; name: string; isActive?: boolean }[]
 >([]);
+
+// إنشاء مهمة جديدة
+const [newTaskOpen, setNewTaskOpen] = useState(false);
+
+const [clients, setClients] = useState<ClientOption[]>([]);
+const [services, setServices] = useState<ServiceOption[]>([]);
+
+const [clientType, setClientType] = useState<
+  "existant" | "temporaire"
+>("existant");
+
+const [newTaskForm, setNewTaskForm] = useState({
+  client: "",
+  service: "",
+  dueDate: "",
+  paymentMethod: "",
+});
+
+const [creatingTask, setCreatingTask] = useState(false);
 
 
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -85,9 +118,11 @@ const [saving, setSaving] = useState(false);
   // Chargement des tâches
   // ==========================================
 
- useEffect(() => {
+useEffect(() => {
   loadTasks();
   loadPaymentMethods();
+  loadClients();
+  loadServices();
 }, []);
 
   async function loadPaymentMethods() {
@@ -102,6 +137,34 @@ const [saving, setSaving] = useState(false);
     console.error("Erreur chargement modes de paiement:", error);
   }
 }
+
+
+const loadClients = async () => {
+  try {
+    const res = await fetch("/api/clients");
+    const data = await res.json();
+
+    if (data.success) {
+      setClients(data.clients);
+    }
+  } catch (error) {
+    console.error("Erreur lors du chargement des clients:", error);
+  }
+};
+
+const loadServices = async () => {
+  try {
+    const res = await fetch("/api/services");
+    const data = await res.json();
+
+    if (data.success) {
+      setServices(data.services);
+    }
+  } catch (error) {
+    console.error("Erreur lors du chargement des services:", error);
+  }
+};
+
   // ==========================================
   // Modification de la tâche
   // ==========================================
@@ -224,6 +287,84 @@ async function handleUpdateTask(e: React.FormEvent) {
       alert("Erreur serveur");
     }
   }
+
+  const handleCreateTask = async () => {
+  // التحقق من اختيار الخدمة
+  if (!newTaskForm.service) {
+    alert("Veuillez sélectionner un service.");
+    return;
+  }
+
+  // التحقق من العميل إذا كان موجوداً
+  if (clientType === "existant" && !newTaskForm.client) {
+    alert("Veuillez sélectionner un client.");
+    return;
+  }
+
+  if (!newTaskForm.dueDate) {
+    alert("Veuillez sélectionner une date limite.");
+    return;
+  }
+
+  if (!newTaskForm.paymentMethod) {
+    alert("Veuillez sélectionner un mode de paiement.");
+    return;
+  }
+
+  try {
+    setCreatingTask(true);
+
+    const res = await fetch("/api/tasks", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        client:
+          clientType === "existant"
+            ? newTaskForm.client
+            : null,
+
+        isTemporaryClient: clientType === "temporaire",
+
+        service: newTaskForm.service,
+        dueDate: newTaskForm.dueDate,
+        paymentMethod: newTaskForm.paymentMethod,
+      }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok || !data.success) {
+      alert(data.message || "Erreur lors de la création de la tâche.");
+      return;
+    }
+
+    // إغلاق النافذة وإعادة ضبط الحقول
+    setNewTaskOpen(false);
+
+    setNewTaskForm({
+      client: "",
+      service: "",
+      dueDate: "",
+      paymentMethod: "",
+    });
+
+    setClientType("existant");
+
+    // تحديث قائمة المهام والانتقال إلى المهام الجديدة
+    await loadTasks();
+    setActiveSection("nouvelle");
+
+    alert("Tâche créée avec succès.");
+
+  } catch (error) {
+    console.error("Erreur lors de la création:", error);
+    alert("Une erreur est survenue lors de la création.");
+  } finally {
+    setCreatingTask(false);
+  }
+};
 
   // ==========================================
   // Réactivation de la tâche annulée
@@ -389,6 +530,13 @@ async function sendTaskToEmployee(taskId: string) {
             Dialog création tâche
         ==================================== */}
 
+        <button
+  onClick={() => setNewTaskOpen(true)}
+  className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition"
+>
+  + Nouvelle tâche
+</button>
+
     <Dialog open={open} onOpenChange={setOpen}>
 
   <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
@@ -414,11 +562,13 @@ async function sendTaskToEmployee(taskId: string) {
           <input
             type="text"
             disabled
-            value={
-              selectedTask.client
-                ? `${selectedTask.client.firstName} ${selectedTask.client.lastName}`
-                : "Client supprimé"
-            }
+           value={
+  selectedTask.isTemporaryClient
+    ? "Client temporaire"
+    : selectedTask.client
+      ? `${selectedTask.client.firstName} ${selectedTask.client.lastName}`
+      : "Client supprimé"
+}
             className="w-full border rounded-lg p-2 bg-gray-100"
           />
         </div>
@@ -534,6 +684,164 @@ async function sendTaskToEmployee(taskId: string) {
 
       </form>
     )}
+
+  </DialogContent>
+</Dialog>
+
+<Dialog open={newTaskOpen} onOpenChange={setNewTaskOpen}>
+  <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
+
+    <DialogHeader>
+      <DialogTitle className="text-xl font-bold">
+        Nouvelle tâche
+      </DialogTitle>
+    </DialogHeader>
+
+    <div className="space-y-4 py-3">
+
+      {/* Type de client */}
+      <div>
+        <label className="block text-sm font-medium mb-2">
+          Type de client
+        </label>
+
+        <select
+          value={clientType}
+          onChange={(e) =>
+            setClientType(e.target.value as "existant" | "temporaire")
+          }
+          className="w-full border rounded-lg p-2.5 bg-white"
+        >
+          <option value="existant">Client existant</option>
+          <option value="temporaire">Client temporaire</option>
+        </select>
+      </div>
+
+      {/* Client existant */}
+      {clientType === "existant" && (
+        <div>
+          <label className="block text-sm font-medium mb-2">
+            Client
+          </label>
+
+          <select
+            value={newTaskForm.client}
+            onChange={(e) =>
+              setNewTaskForm({
+                ...newTaskForm,
+                client: e.target.value,
+              })
+            }
+            className="w-full border rounded-lg p-2.5 bg-white"
+          >
+            <option value="">Sélectionner un client</option>
+
+            {clients.map((client) => (
+              <option key={client._id} value={client._id}>
+                {client.firstName} {client.lastName}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {/* Service */}
+      <div>
+        <label className="block text-sm font-medium mb-2">
+          Service
+        </label>
+
+        <select
+          value={newTaskForm.service}
+          onChange={(e) =>
+            setNewTaskForm({
+              ...newTaskForm,
+              service: e.target.value,
+            })
+          }
+          className="w-full border rounded-lg p-2.5 bg-white"
+        >
+          <option value="">Sélectionner un service</option>
+
+          {services.map((service) => (
+            <option key={service._id} value={service._id}>
+              {service.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Date limite */}
+      <div>
+        <label className="block text-sm font-medium mb-2">
+          Date limite
+        </label>
+
+        <input
+          type="date"
+          value={newTaskForm.dueDate}
+          onChange={(e) =>
+            setNewTaskForm({
+              ...newTaskForm,
+              dueDate: e.target.value,
+            })
+          }
+          className="w-full border rounded-lg p-2.5"
+        />
+      </div>
+
+      {/* Mode de paiement */}
+      <div>
+        <label className="block text-sm font-medium mb-2">
+          Mode de paiement
+        </label>
+
+        <select
+          value={newTaskForm.paymentMethod}
+          onChange={(e) =>
+            setNewTaskForm({
+              ...newTaskForm,
+              paymentMethod: e.target.value,
+            })
+          }
+          className="w-full border rounded-lg p-2.5 bg-white"
+        >
+          <option value="">Sélectionner un mode de paiement</option>
+
+          {paymentMethods
+            .filter((method) => method.isActive === true)
+            .map((method) => (
+              <option key={method._id} value={method._id}>
+                {method.name}
+              </option>
+            ))}
+        </select>
+      </div>
+
+    </div>
+
+    {/* Buttons */}
+    <div className="flex justify-end gap-3 pt-3 border-t">
+
+      <button
+        type="button"
+        onClick={() => setNewTaskOpen(false)}
+        className="px-4 py-2 border rounded-lg hover:bg-gray-100"
+        disabled={creatingTask}
+      >
+        Annuler
+      </button>
+
+      <button
+        type="button"
+        onClick={handleCreateTask}
+        disabled={creatingTask}
+        className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50"
+      >
+        {creatingTask ? "Création..." : "Créer la tâche"}
+      </button>
+
+    </div>
 
   </DialogContent>
 </Dialog>
@@ -764,9 +1072,11 @@ async function sendTaskToEmployee(taskId: string) {
               <tr key={task._id}>
                 {/* Client */}
                 <td className="border p-3">
-                  {task.client
-                    ? `${task.client.firstName} ${task.client.lastName}`
-                    : "Client supprimé"}
+                 {task.isTemporaryClient
+  ? "Client temporaire"
+  : task.client
+    ? `${task.client.firstName} ${task.client.lastName}`
+    : "Client supprimé"}
                 </td>
 
                 {/* Service */}
