@@ -771,6 +771,48 @@ async function sendTaskToEmployee(taskId: string) {
         </select>
       </div>
 
+      <div>
+    <label className="block text-sm font-medium mb-2">
+      Assiette (DA)
+    </label>
+
+    <input
+      type="number"
+      min="0"
+      step="any"
+      value={editForm.assiette}
+      onChange={(e) =>
+        setEditForm({
+          ...editForm,
+          assiette: Number(e.target.value),
+        })
+      }
+      className="w-full border rounded-lg p-2"
+    />
+  </div>
+
+  {/* Montant */}
+  <div>
+    <label className="block text-sm font-medium mb-2">
+      Montant (DA)
+    </label>
+
+    <input
+      type="number"
+      min="0"
+      step="any"
+      value={editForm.montant}
+      onChange={(e) =>
+        setEditForm({
+          ...editForm,
+          montant: Number(e.target.value),
+        })
+      }
+      className="w-full border rounded-lg p-2"
+    />
+  </div>
+
+
       {/* Date limite */}
       <div>
         <label className="block text-sm font-medium mb-2">
