@@ -4,6 +4,8 @@ import mongoose from "mongoose";
 
 import dbConnect from "@/lib/mongodb";
 import Task from "@/models/Task";
+import Client from "@/models/Client";
+import Service from "@/models/Service";
 import PaymentMethod from "@/models/Modep";
 import { getCurrentUser } from "@/lib/auth";
 
@@ -45,6 +47,79 @@ export async function PATCH(
     console.log("PATCH Received body:", body);
 
     const updateData: Record<string, any> = {};
+    // ========================================
+// تعديل العميل
+// ========================================
+if (body.client !== undefined || body.isTemporaryClient !== undefined) {
+  const isTemporaryClient = Boolean(body.isTemporaryClient);
+
+  if (isTemporaryClient) {
+    // التحقق من بيانات العميل المؤقت
+    const firstName = body.temporaryClient?.firstName?.trim();
+    const lastName = body.temporaryClient?.lastName?.trim();
+
+    if (!firstName || !lastName) {
+      return NextResponse.json(
+        { message: "يرجى إدخال اسم ولقب العميل المؤقت" },
+        { status: 400 }
+      );
+    }
+
+    updateData.client = null;
+    updateData.isTemporaryClient = true;
+    updateData.temporaryClient = {
+      firstName,
+      lastName,
+    };
+  } else {
+    // التحقق من العميل المسجل
+    if (!mongoose.Types.ObjectId.isValid(body.client)) {
+      return NextResponse.json(
+        { message: "العميل المحدد غير صالح" },
+        { status: 400 }
+      );
+    }
+
+    const client = await Client.findById(body.client);
+
+    if (!client) {
+      return NextResponse.json(
+        { message: "العميل المحدد غير موجود" },
+        { status: 400 }
+      );
+    }
+
+    updateData.client = client._id;
+    updateData.isTemporaryClient = false;
+    updateData.temporaryClient = {
+      firstName: "",
+      lastName: "",
+    };
+  }
+}
+
+// ========================================
+// تعديل الخدمة
+// ========================================
+if (body.service !== undefined) {
+  if (!mongoose.Types.ObjectId.isValid(body.service)) {
+    return NextResponse.json(
+      { message: "الخدمة المحددة غير صالحة" },
+      { status: 400 }
+    );
+  }
+
+  const service = await Service.findById(body.service);
+
+  if (!service) {
+    return NextResponse.json(
+      { message: "الخدمة المحددة غير موجودة" },
+      { status: 400 }
+    );
+  }
+
+  updateData.service = service._id;
+}
 
     // التحقق من Assiette
     if (body.assiette !== undefined) {

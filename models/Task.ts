@@ -22,6 +22,22 @@ isTemporaryClient: {
   default: false,
 },
 
+// معلومات الزبون المؤقت
+temporaryClient: {
+  firstName: {
+    type: String,
+    trim: true,
+    default: "",
+  },
+  lastName: {
+    type: String,
+    trim: true,
+    default: "",
+  },
+},
+
+
+
     // الخدمة
     service: {
       type: Schema.Types.ObjectId,
@@ -152,6 +168,7 @@ montant: {
       default: null,
     },
 
+   
 
   sentToEmployee: {
   type: Boolean,

@@ -12,16 +12,23 @@ import {
 type Task = {
   _id: string;
 
-  client: {
-    firstName: string;
-    lastName: string;
-  } | null;
+ client: {
+  _id: string;
+  firstName: string;
+  lastName: string;
+} | null;
 
-  isTemporaryClient?: boolean;
+isTemporaryClient?: boolean;
 
-  service: {
-    name: string;
-  } | null;
+temporaryClient?: {
+  firstName: string;
+  lastName: string;
+} | null;
+
+ service: {
+  _id: string;
+  name: string;
+} | null;
 
   employee: {
     _id: string;
@@ -43,6 +50,8 @@ type Task = {
   status: string;
 
   dueDate: string;
+
+  createdAt?: string;
 };
 
 
@@ -65,9 +74,14 @@ export default function TasksPage() {
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
 
 const [editForm, setEditForm] = useState({
+  client: "",
+  temporaryFirstName: "",
+  temporaryLastName: "",
+  service: "",
   assiette: 0,
   montant: 0,
   paymentMethod: "",
+  dueDate: "",
 });
 
 const [saving, setSaving] = useState(false);
@@ -106,6 +120,10 @@ const [newTaskForm, setNewTaskForm] = useState({
   service: "",
   dueDate: "",
   paymentMethod: "",
+  temporaryFirstName: "",
+  temporaryLastName: "",
+  assiette: 0,
+  montant: 0,
 });
 
 const [creatingTask, setCreatingTask] = useState(false);
@@ -168,12 +186,22 @@ const loadServices = async () => {
   // ==========================================
   // Modification de la tâche
   // ==========================================
-
- function handleEdit(task: Task) {
+function handleEdit(task: Task) {
   setSelectedTask(task);
 
   setEditForm({
+    client: task.client?._id || "",
+
+    temporaryFirstName:
+      task.temporaryClient?.firstName || "",
+
+    temporaryLastName:
+      task.temporaryClient?.lastName || "",
+
+    service: task.service?._id || "",
+
     assiette: task.assiette ?? 0,
+
     montant: task.montant ?? 0,
 
     paymentMethod:
@@ -181,18 +209,52 @@ const loadServices = async () => {
       task.paymentMethod !== null
         ? task.paymentMethod._id
         : task.paymentMethod || "",
+
+    dueDate: task.dueDate
+      ? new Date(task.dueDate).toISOString().split("T")[0]
+      : "",
   });
 
   setOpen(true);
 }
+
 
 async function handleUpdateTask(e: React.FormEvent) {
   e.preventDefault();
 
   if (!selectedTask) return;
 
+  const isTemporaryClient = selectedTask.isTemporaryClient === true;
+
+  // التحقق من العميل
+  if (isTemporaryClient) {
+    if (
+      !editForm.temporaryFirstName.trim() ||
+      !editForm.temporaryLastName.trim()
+    ) {
+      alert("Veuillez saisir le nom et le prénom du client temporaire.");
+      return;
+    }
+  } else if (!editForm.client) {
+    alert("Veuillez sélectionner un client.");
+    return;
+  }
+
+  // التحقق من الخدمة
+  if (!editForm.service) {
+    alert("Veuillez sélectionner un service.");
+    return;
+  }
+
+  // التحقق من طريقة الدفع
   if (!editForm.paymentMethod) {
-    alert("Veuillez sélectionner un mode de paiement");
+    alert("Veuillez sélectionner un mode de paiement.");
+    return;
+  }
+
+  // التحقق من التاريخ
+  if (!editForm.dueDate) {
+    alert("Veuillez sélectionner une date limite.");
     return;
   }
 
@@ -200,12 +262,12 @@ async function handleUpdateTask(e: React.FormEvent) {
   const montant = Number(editForm.montant);
 
   if (!Number.isFinite(assiette) || assiette < 0) {
-    alert("Veuillez saisir une assiette valide (valeur positive ou nulle)");
+    alert("Veuillez saisir une assiette valide.");
     return;
   }
 
   if (!Number.isFinite(montant) || montant < 0) {
-    alert("Veuillez saisir un montant valide (valeur positive ou nulle)");
+    alert("Veuillez saisir un montant valide.");
     return;
   }
 
@@ -218,32 +280,46 @@ async function handleUpdateTask(e: React.FormEvent) {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
+        client: isTemporaryClient ? null : editForm.client,
+        service: editForm.service,
         assiette,
         montant,
+        dueDate: editForm.dueDate,
         paymentMethod: editForm.paymentMethod,
+
+        isTemporaryClient,
+
+        temporaryClient: isTemporaryClient
+          ? {
+              firstName: editForm.temporaryFirstName.trim(),
+              lastName: editForm.temporaryLastName.trim(),
+            }
+          : undefined,
       }),
     });
 
     const data = await res.json();
 
     if (!res.ok || !data.success) {
-      alert(data.message || "Erreur lors de la modification");
+      alert(data.message || "Erreur lors de la modification.");
       return;
     }
 
-    alert("La tâche a été modifiée avec succès");
+    alert("La tâche a été modifiée avec succès.");
 
     setOpen(false);
     setSelectedTask(null);
 
     await loadTasks();
+
   } catch (error) {
     console.error("Erreur modification:", error);
-    alert("Erreur serveur");
+    alert("Erreur serveur.");
   } finally {
     setSaving(false);
   }
 }
+
 
   // ==========================================
   // Annulation de la tâche
@@ -311,6 +387,8 @@ async function handleUpdateTask(e: React.FormEvent) {
     return;
   }
 
+
+ 
   try {
     setCreatingTask(true);
 
@@ -327,9 +405,20 @@ async function handleUpdateTask(e: React.FormEvent) {
 
         isTemporaryClient: clientType === "temporaire",
 
+         temporaryClient:
+    clientType === "temporaire"
+      ? {
+          firstName: newTaskForm.temporaryFirstName.trim(),
+          lastName: newTaskForm.temporaryLastName.trim(),
+        }
+      : null,
+
         service: newTaskForm.service,
         dueDate: newTaskForm.dueDate,
         paymentMethod: newTaskForm.paymentMethod,
+
+         assiette: Number(newTaskForm.assiette),
+  montant: Number(newTaskForm.montant),
       }),
     });
 
@@ -344,11 +433,15 @@ async function handleUpdateTask(e: React.FormEvent) {
     setNewTaskOpen(false);
 
     setNewTaskForm({
-      client: "",
-      service: "",
-      dueDate: "",
-      paymentMethod: "",
-    });
+  client: "",
+  service: "",
+  dueDate: "",
+  paymentMethod: "",
+  temporaryFirstName: "",
+  temporaryLastName: "",
+  assiette: 0,
+  montant: 0,
+});
 
     setClientType("existant");
 
@@ -537,8 +630,8 @@ async function sendTaskToEmployee(taskId: string) {
   + Nouvelle tâche
 </button>
 
-    <Dialog open={open} onOpenChange={setOpen}>
-
+   
+<Dialog open={open} onOpenChange={setOpen}>
   <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
 
     <DialogHeader>
@@ -548,30 +641,87 @@ async function sendTaskToEmployee(taskId: string) {
     </DialogHeader>
 
     {selectedTask && (
-      <form
-        onSubmit={handleUpdateTask}
-        className="space-y-5 mt-4"
-      >
+      <form onSubmit={handleUpdateTask} className="space-y-5 mt-4">
 
         {/* Client */}
-        <div>
-          <label className="block text-sm font-medium mb-2">
-            Client
-          </label>
+       
+{/* Client */}
+<div>
+  <label className="block text-sm font-medium mb-2">
+    Client
+  </label>
 
-          <input
-            type="text"
-            disabled
-           value={
-  selectedTask.isTemporaryClient
-    ? "Client temporaire"
-    : selectedTask.client
-      ? `${selectedTask.client.firstName} ${selectedTask.client.lastName}`
-      : "Client supprimé"
-}
-            className="w-full border rounded-lg p-2 bg-gray-100"
-          />
-        </div>
+  {selectedTask.isTemporaryClient ? (
+    <div className="space-y-3">
+
+      <div>
+        <label className="block text-sm mb-1">
+          Nom du client
+        </label>
+
+        <input
+          type="text"
+          value={editForm.temporaryFirstName}
+          onChange={(e) =>
+            setEditForm((prev) => ({
+              ...prev,
+              temporaryFirstName: e.target.value,
+            }))
+          }
+          required
+          placeholder="Nom"
+          className="w-full border rounded-lg p-2"
+        />
+      </div>
+
+      <div>
+        <label className="block text-sm mb-1">
+          Prénom du client
+        </label>
+
+        <input
+          type="text"
+          value={editForm.temporaryLastName}
+          onChange={(e) =>
+            setEditForm((prev) => ({
+              ...prev,
+              temporaryLastName: e.target.value,
+            }))
+          }
+          required
+          placeholder="Prénom"
+          className="w-full border rounded-lg p-2"
+        />
+      </div>
+
+      <p className="text-xs text-gray-500">
+        Client temporaire
+      </p>
+
+    </div>
+  ) : (
+    <select
+      value={editForm.client}
+      onChange={(e) =>
+        setEditForm((prev) => ({
+          ...prev,
+          client: e.target.value,
+        }))
+      }
+      required
+      className="w-full border rounded-lg p-2 bg-white"
+    >
+      <option value="">Sélectionner un client</option>
+
+      {clients.map((client) => (
+        <option key={client._id} value={client._id}>
+          {client.firstName} {client.lastName}
+        </option>
+      ))}
+    </select>
+  )}
+</div>
+
 
         {/* Service */}
         <div>
@@ -579,87 +729,117 @@ async function sendTaskToEmployee(taskId: string) {
             Service
           </label>
 
+          <select
+            value={editForm.service}
+            onChange={(e) =>
+              setEditForm((prev) => ({
+                ...prev,
+                service: e.target.value,
+              }))
+            }
+            required
+            className="w-full border rounded-lg p-2 bg-white"
+          >
+            <option value="">Sélectionner un service</option>
+
+            {services.map((service) => (
+              <option key={service._id} value={service._id}>
+                {service.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Assiette */}
+        <div>
+          <label className="block text-sm font-medium mb-2">
+            Assiette (DA)
+          </label>
+
           <input
-            type="text"
-            disabled
-            value={selectedTask.service?.name || "Service supprimé"}
-            className="w-full border rounded-lg p-2 bg-gray-100"
+            type="number"
+            min="0"
+            step="any"
+            value={editForm.assiette}
+            onChange={(e) =>
+              setEditForm((prev) => ({
+                ...prev,
+                assiette: Number(e.target.value),
+              }))
+            }
+            className="w-full border rounded-lg p-2"
+          />
+        </div>
+
+        {/* Montant */}
+        <div>
+          <label className="block text-sm font-medium mb-2">
+            Montant (DA)
+          </label>
+
+          <input
+            type="number"
+            min="0"
+            step="any"
+            value={editForm.montant}
+            onChange={(e) =>
+              setEditForm((prev) => ({
+                ...prev,
+                montant: Number(e.target.value),
+              }))
+            }
+            className="w-full border rounded-lg p-2"
           />
         </div>
 
         {/* Date limite */}
-       <div className="space-y-4">
+        <div>
+          <label className="block text-sm font-medium mb-2">
+            Date limite
+          </label>
 
-  {/* Assiette */}
-  <div>
-    <label className="block text-sm font-medium mb-2">
-      Assiette (DA)
-    </label>
+          <input
+            type="date"
+            value={editForm.dueDate}
+            onChange={(e) =>
+              setEditForm((prev) => ({
+                ...prev,
+                dueDate: e.target.value,
+              }))
+            }
+            required
+            className="w-full border rounded-lg p-2"
+          />
+        </div>
 
-    <input
-      type="number"
-      min="0"
-      step="any"
-      value={editForm.assiette}
-      onChange={(e) =>
-        setEditForm({
-          ...editForm,
-          assiette: Number(e.target.value),
-        })
-      }
-      className="w-full border rounded-lg p-2"
-    />
-  </div>
+        {/* Mode de paiement */}
+        <div>
+          <label className="block text-sm font-medium mb-2">
+            Méthode de paiement
+          </label>
 
-  {/* Montant */}
-  <div>
-    <label className="block text-sm font-medium mb-2">
-      Montant (DA)
-    </label>
+          <select
+            value={editForm.paymentMethod}
+            onChange={(e) =>
+              setEditForm((prev) => ({
+                ...prev,
+                paymentMethod: e.target.value,
+              }))
+            }
+            required
+            className="w-full border rounded-lg p-2 bg-white"
+          >
+            <option value="">
+              Sélectionner un mode de paiement
+            </option>
 
-    <input
-      type="number"
-      min="0"
-      step="any"
-      value={editForm.montant}
-      onChange={(e) =>
-        setEditForm({
-          ...editForm,
-          montant: Number(e.target.value),
-        })
-      }
-      className="w-full border rounded-lg p-2"
-    />
-  </div>
-
-  {/* Mode de paiement */}
-  <div>
-    <label className="block text-sm font-medium mb-2">
-      Méthode de paiement
-    </label>
-
-    <select
-      value={editForm.paymentMethod}
-      onChange={(e) =>
-        setEditForm({
-          ...editForm,
-          paymentMethod: e.target.value,
-        })
-      }
-      required
-      className="w-full border rounded-lg p-2 bg-white"
-    >
-      <option value="">Sélectionner un mode de paiement</option>
-
-      {paymentMethods.map((method) => (
-        <option key={method._id} value={method._id}>
-          {method.name}
-        </option>
-      ))}
-    </select>
-  </div>
-
-</div>
+            {paymentMethods.map((method) => (
+              <option key={method._id} value={method._id}>
+                {method.name}
+              </option>
+            ))}
+          </select>
+        </div>
 
         {/* Boutons */}
         <div className="flex justify-end gap-3 pt-4">
@@ -677,7 +857,9 @@ async function sendTaskToEmployee(taskId: string) {
             disabled={saving}
             className="px-5 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
           >
-            {saving ? "Enregistrement..." : "Enregistrer les modifications"}
+            {saving
+              ? "Enregistrement..."
+              : "Enregistrer les modifications"}
           </button>
 
         </div>
@@ -687,6 +869,7 @@ async function sendTaskToEmployee(taskId: string) {
 
   </DialogContent>
 </Dialog>
+
 
 <Dialog open={newTaskOpen} onOpenChange={setNewTaskOpen}>
   <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
@@ -716,6 +899,42 @@ async function sendTaskToEmployee(taskId: string) {
           <option value="temporaire">Client temporaire</option>
         </select>
       </div>
+
+      {clientType === "temporaire" && (
+  <div className="grid grid-cols-2 gap-3">
+    <div>
+      <label>Nom du client</label>
+      <input
+        type="text"
+        value={newTaskForm.temporaryLastName}
+        onChange={(e) =>
+          setNewTaskForm({
+            ...newTaskForm,
+            temporaryLastName: e.target.value,
+          })
+        }
+        placeholder="Nom"
+        className="w-full rounded-lg border p-2"
+      />
+    </div>
+
+    <div>
+      <label>Prénom du client</label>
+      <input
+        type="text"
+        value={newTaskForm.temporaryFirstName}
+        onChange={(e) =>
+          setNewTaskForm({
+            ...newTaskForm,
+            temporaryFirstName: e.target.value,
+          })
+        }
+        placeholder="Prénom"
+        className="w-full rounded-lg border p-2"
+      />
+    </div>
+  </div>
+)}
 
       {/* Client existant */}
       {clientType === "existant" && (
@@ -771,46 +990,47 @@ async function sendTaskToEmployee(taskId: string) {
         </select>
       </div>
 
-      <div>
-    <label className="block text-sm font-medium mb-2">
-      Assiette (DA)
-    </label>
+     {/* Assiette */}
+<div>
+  <label className="block text-sm font-medium mb-2">
+    Assiette (DA)
+  </label>
 
-    <input
-      type="number"
-      min="0"
-      step="any"
-      value={editForm.assiette}
-      onChange={(e) =>
-        setEditForm({
-          ...editForm,
-          assiette: Number(e.target.value),
-        })
-      }
-      className="w-full border rounded-lg p-2"
-    />
-  </div>
+  <input
+    type="number"
+    min="0"
+    step="any"
+    value={newTaskForm.assiette}
+    onChange={(e) =>
+      setNewTaskForm({
+        ...newTaskForm,
+        assiette: Number(e.target.value),
+      })
+    }
+    className="w-full border rounded-lg p-2"
+  />
+</div>
 
-  {/* Montant */}
-  <div>
-    <label className="block text-sm font-medium mb-2">
-      Montant (DA)
-    </label>
+{/* Montant */}
+<div>
+  <label className="block text-sm font-medium mb-2">
+    Montant (DA)
+  </label>
 
-    <input
-      type="number"
-      min="0"
-      step="any"
-      value={editForm.montant}
-      onChange={(e) =>
-        setEditForm({
-          ...editForm,
-          montant: Number(e.target.value),
-        })
-      }
-      className="w-full border rounded-lg p-2"
-    />
-  </div>
+  <input
+    type="number"
+    min="0"
+    step="any"
+    value={newTaskForm.montant}
+    onChange={(e) =>
+      setNewTaskForm({
+        ...newTaskForm,
+        montant: Number(e.target.value),
+      })
+    }
+    className="w-full border rounded-lg p-2"
+  />
+</div>
 
 
       {/* Date limite */}
@@ -1073,139 +1293,130 @@ async function sendTaskToEmployee(taskId: string) {
       ====================================== */}
 
       <table className="w-full border">
-        <thead className="bg-gray-100">
-          <tr>
-            <th className="border p-3">
-              Client
-            </th>
+       <thead className="bg-gray-100">
+  <tr>
+    <th className="border p-3">Client</th>
+    <th className="border p-3">Service</th>
+    <th className="border p-3">Assiette</th>
+    <th className="border p-3">Montant</th>
+    <th className="border p-3">Date de création</th>
+    <th className="border p-3">Date limite</th>
+    <th className="border p-3">Mode de paiement</th>
+    <th className="border p-3">Actions</th>
+  </tr>
+</thead>
 
-            <th className="border p-3">
-              Service
-            </th>
+       <tbody>
+  {filteredTasks.length === 0 ? (
+    <tr>
+      <td
+        colSpan={9}
+        className="border p-6 text-center text-gray-500"
+      >
+        Aucune tâche dans cette section
+      </td>
+    </tr>
+  ) : (
+    filteredTasks.map((task) => (
+      <tr key={task._id}>
+        {/* Client */}
+        <td className="border p-3">
+          {task.isTemporaryClient
+            ? `${task.temporaryClient?.firstName || ""} ${task.temporaryClient?.lastName || ""}`.trim() || "Client temporaire"
+            : task.client
+              ? `${task.client.firstName} ${task.client.lastName}`
+              : "Client supprimé"}
+        </td>
 
-           
+        {/* Service */}
+        <td className="border p-3">
+          {task.service?.name || "Service supprimé"}
+        </td>
 
-            <th className="border p-3">
-              Date limite
-            </th>
+        {/* Assiette */}
+        <td className="border p-3">
+          {Number(task.assiette || 0).toLocaleString("fr-FR")}
+        </td>
 
-            <th className="border p-3">
-              Statut
-            </th>
+        {/* Montant */}
+        <td className="border p-3">
+          {Number(task.montant || 0).toLocaleString("fr-FR")}
+        </td>
 
-            <th className="border p-3">
-              Actions
-            </th>
-          </tr>
-        </thead>
+        {/* Date de création */}
+        <td className="border p-3">
+          {task.createdAt
+            ? new Date(task.createdAt).toLocaleDateString("fr-FR")
+            : "-"}
+        </td>
 
-        <tbody>
-          {filteredTasks.length === 0 ? (
-            <tr>
-              <td
-                colSpan={6}
-                className="border p-6 text-center text-gray-500"
+        {/* Date limite */}
+        <td className="border p-3">
+          {task.dueDate
+            ? new Date(task.dueDate).toLocaleDateString("fr-FR")
+            : "-"}
+        </td>
+
+      {/* Mode de paiement */}
+<td className="border p-3">
+  {typeof task.paymentMethod === "object" &&
+   task.paymentMethod !== null
+    ? task.paymentMethod.name || "-"
+    : task.paymentMethod || "-"}
+</td>
+
+       
+
+        {/* Actions */}
+        <td className="border p-3">
+          {task.status === "nouvelle" && !task.employee ? (
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => handleEdit(task)}
+                className="bg-amber-500 text-white px-3 py-1 rounded hover:bg-amber-600"
               >
-                Aucune tâche dans cette section
-              </td>
-            </tr>
+                Modifier
+              </button>
+
+              {!task.sentToEmployee ? (
+                <button
+                  type="button"
+                  onClick={() => sendTaskToEmployee(task._id)}
+                  className="bg-green-600 text-white px-3 py-1 rounded"
+                >
+                  Envoyer à l’agent
+                </button>
+              ) : (
+                <span className="text-green-600">
+                  Envoyée à l’agent
+                </span>
+              )}
+
+              <button
+                className="px-3 py-1 bg-red-500 text-white rounded"
+                onClick={() => handleCancel(task._id)}
+              >
+                Annuler
+              </button>
+            </div>
+          ) : task.status === "annulee" ? (
+            <button
+              className="px-3 py-1 bg-green-500 text-white rounded"
+              onClick={() => handleReactivate(task._id)}
+            >
+              Réactiver
+            </button>
           ) : (
-            filteredTasks.map((task) => (
-              <tr key={task._id}>
-                {/* Client */}
-                <td className="border p-3">
-                 {task.isTemporaryClient
-  ? "Client temporaire"
-  : task.client
-    ? `${task.client.firstName} ${task.client.lastName}`
-    : "Client supprimé"}
-                </td>
-
-                {/* Service */}
-                <td className="border p-3">
-                  {task.service
-                    ? task.service.name
-                    : "Service supprimé"}
-                </td>
-
-              
-
-                {/* Date limite */}
-                <td className="border p-3">
-                  {task.dueDate
-                    ? new Date(
-                        task.dueDate
-                      ).toLocaleDateString()
-                    : "-"}
-                </td>
-
-                {/* Statut */}
-                <td className="border p-3">
-                  {task.status}
-                </td>
-
-                {/* Actions */}
-                <td className="border p-3">
-                  {/* Nouvelle et non prise */}
-                  {task.status === "nouvelle" &&
-                  !task.employee ? (
-                    <div className="flex gap-2">
-                     
-
-                      
-<button
-  type="button"
-  onClick={() => handleEdit(task)}
-  className="bg-amber-500 text-white px-3 py-1 rounded hover:bg-amber-600"
->
-  Modifier
-</button>
-
-                    {!task.sentToEmployee ? (
-  <button
-    type="button"
-    onClick={() => sendTaskToEmployee(task._id)}
-    className="bg-green-600 text-white px-3 py-1 rounded"
-  >
-    Envoyer à l’agent
-  </button>
-) : (
-  <span className="text-green-600">
-    Envoyée à l’agent
-  </span>
-)}
-
- <button
-                        className="px-3 py-1 bg-red-500 text-white rounded"
-                        onClick={() =>
-                          handleCancel(task._id)
-                        }
-                      >
-                        Annuler
-                      </button>
-
-                    </div>
-                  ) : task.status === "annulee" ? (
-                    /* Tâche annulée */
-                    <button
-                      className="px-3 py-1 bg-green-500 text-white rounded"
-                      onClick={() =>
-                        handleReactivate(task._id)
-                      }
-                    >
-                      Réactiver
-                    </button>
-                  ) : (
-                    /* Tâche prise ou terminée */
-                    <span className="text-gray-500">
-                      Non modifiable
-                    </span>
-                  )}
-                </td>
-              </tr>
-            ))
+            <span className="text-gray-500">
+              Non modifiable
+            </span>
           )}
-        </tbody>
+        </td>
+      </tr>
+    ))
+  )}
+</tbody>
       </table>
     </div>
   );

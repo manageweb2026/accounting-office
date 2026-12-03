@@ -29,8 +29,27 @@ export async function POST(request: NextRequest) {
     const isTemporaryClient = body.isTemporaryClient === true;
 
     let clientId = null;
+    let temporaryClient = null;
 
-    if (!isTemporaryClient) {
+    if (isTemporaryClient) {
+      const firstName = body.temporaryClient?.firstName?.trim() || "";
+      const lastName = body.temporaryClient?.lastName?.trim() || "";
+
+      if (!firstName || !lastName) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Veuillez saisir le nom et le prénom du client temporaire",
+          },
+          { status: 400 }
+        );
+      }
+
+      temporaryClient = {
+        firstName,
+        lastName,
+      };
+    } else {
       if (!body.client) {
         return NextResponse.json(
           {
@@ -85,6 +104,53 @@ export async function POST(request: NextRequest) {
     }
 
     // ==============================
+    // Vérifier Assiette et Montant
+    // ==============================
+
+    const assiette = Number(body.assiette);
+    const montant = Number(body.montant);
+
+    if (!Number.isFinite(assiette) || assiette < 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Assiette invalide",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (!Number.isFinite(montant) || montant < 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Montant invalide",
+        },
+        { status: 400 }
+      );
+    }
+
+    // ==============================
+    // Données communes
+    // ==============================
+
+    const commonTaskData = {
+      client: clientId,
+      isTemporaryClient,
+      temporaryClient,
+
+      assiette,
+      montant,
+
+      paymentMethod: body.paymentMethod,
+      dueDate: body.dueDate,
+      notes: body.notes || "",
+
+      createdBy: user.id,
+      status: "nouvelle",
+    };
+
+    // ==============================
     // Plusieurs services
     // ==============================
 
@@ -100,20 +166,12 @@ export async function POST(request: NextRequest) {
       }
 
       const tasks = body.services.map((service: any) => ({
-        client: clientId,
-        isTemporaryClient,
+        ...commonTaskData,
 
         service: service._id,
 
         clientPrice: service.clientPrice ?? 0,
         employeePrice: service.employeePrice ?? 0,
-
-        paymentMethod: body.paymentMethod,
-        dueDate: body.dueDate,
-        notes: body.notes || "",
-
-        createdBy: user.id,
-        status: "nouvelle",
       }));
 
       const createdTasks = await Task.insertMany(tasks);
@@ -139,20 +197,12 @@ export async function POST(request: NextRequest) {
     }
 
     const task = await Task.create({
-      ...body,
+      ...commonTaskData,
 
-      // Ces valeurs sont imposées par le serveur
-      client: clientId,
-      isTemporaryClient,
-      createdBy: user.id,
+      service: body.service,
 
       clientPrice: body.clientPrice ?? 0,
       employeePrice: body.employeePrice ?? 0,
-
-      paymentMethod: body.paymentMethod,
-      dueDate: body.dueDate,
-
-      status: "nouvelle",
     });
 
     return NextResponse.json({
