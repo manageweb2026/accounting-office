@@ -608,6 +608,7 @@ export default function ServicesPage() {
 
                 <th className="border p-3">Nom de service</th>
                 <th className="border p-3">Description</th>
+                 <th className="border p-3">Direction</th>
                 <th className="border p-3">Prix traitement chifré</th>
                 <th className="border p-3">Prix traitement néant</th>
                 <th className="border p-3">Prix secrétaire C</th>
@@ -650,6 +651,10 @@ export default function ServicesPage() {
                     </td>
 
                     <td className="border p-3 text-center">
+                      {service.direction}
+                    </td>
+
+                     <td className="border p-3 text-center">
                       {service.Prix_Traitement_chifré}
                     </td>
 
