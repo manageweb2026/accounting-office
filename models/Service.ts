@@ -1,3 +1,4 @@
+
 import { Schema, model, models } from "mongoose";
 
 const ServiceSchema = new Schema(
@@ -11,65 +12,70 @@ const ServiceSchema = new Schema(
     description: {
       type: String,
       default: "",
+      trim: true,
     },
 
-     direction: {
+    direction: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    // التواريخ بصيغة YYYY-MM-DD
+    date_recurent: {
       type: String,
       default: "",
     },
 
-
-     date_recurent: {
+    date_limite: {
       type: String,
       default: "",
     },
 
-     date_limite: {
-      type: String,
-      default: "",
-    },
-
-
-   
-    // السعر الذي يدفعه الزبون
-     Prix_Traitement_chifré : {
+    // الأسعار الستة
+    Prix_Traitement_chifré: {
       type: Number,
       required: true,
       default: 0,
+      min: 0,
     },
 
-    Prix_Traitement_néant : {
+    Prix_Traitement_néant: {
       type: Number,
       required: true,
       default: 0,
+      min: 0,
     },
 
-      Prix_secretaireC : {
+    Prix_secretaireC: {
       type: Number,
       required: true,
       default: 0,
+      min: 0,
     },
 
     Prix_secretaireN: {
       type: Number,
       required: true,
       default: 0,
+      min: 0,
     },
 
-     Prix_service_Agent: {
+    Prix_service_Agent: {
       type: Number,
       required: true,
       default: 0,
+      min: 0,
     },
 
-    // أجر الموظف
-   Prix_Agent: {
+    Prix_Agent: {
       type: Number,
       required: true,
       default: 0,
+      min: 0,
     },
 
-    // هل هذه الخدمة يمكن أن تكون دورية؟
+    // هل الخدمة دورية؟
     isRecurring: {
       type: Boolean,
       default: false,
@@ -88,6 +94,7 @@ const ServiceSchema = new Schema(
       default: null,
     },
 
+    // حالة الخدمة
     isActive: {
       type: Boolean,
       default: true,
@@ -98,4 +105,7 @@ const ServiceSchema = new Schema(
   }
 );
 
-export default models.Service || model("Service", ServiceSchema);
+const Service =
+  models.Service || model("Service", ServiceSchema);
+
+export default Service;
