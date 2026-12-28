@@ -1,70 +1,126 @@
+
 "use client";
 
-
-import { useState } from "react";
-import { useForm } from "react-hook-form";
-
+import { useForm, type UseFormRegister, type SubmitHandler } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-
-import {
-  clientSchema,
-  ClientFormData,
-} from "@/lib/validations/client";
+import { clientSchema, ClientFormData } from "@/lib/validations/client";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
-
 import { toast } from "sonner";
 
 type ClientFormProps = {
   onSuccess?: () => void;
 };
 
-export default function ClientForm({
-  onSuccess,
-}: ClientFormProps) {
+function Section({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <details open className="mb-4 rounded-lg border p-4">
+      <summary className="cursor-pointer font-semibold text-blue-900">
+        {title}
+      </summary>
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {children}
+      </div>
+    </details>
+  );
+}
+
+function Field({
+  label,
+  name,
+  register,
+  type = "text",
+  placeholder,
+}: {
+  label: string;
+  name: keyof ClientFormData;
+  register: UseFormRegister<ClientFormData>;
+  type?: string;
+  placeholder?: string;
+}) {
+  return (
+    <div>
+      <label className="mb-2 block text-sm font-medium">{label}</label>
+      <Input
+        type={type}
+        placeholder={placeholder || label}
+        {...register(name)}
+      />
+    </div>
+  );
+}
+
+export default function ClientForm({ onSuccess }: ClientFormProps) {
   const form = useForm<ClientFormData>({
     resolver: zodResolver(clientSchema),
-
     defaultValues: {
-      code_client:"",
+      code_client: "",
+      clientType: "personne_physique",
       firstName: "",
       lastName: "",
       contact: "",
+      mobile: "",
+      mobile2: "",
+      email: "",
       address: "",
-      derection:"",
-      inspection:"",
+      addressAr: "",
+      wilaya: "",
+      wilayaAr: "",
+      country: "Algérie",
+      tradeName: "",
+      tradeNameAr: "",
+      socialReason: "",
+      socialReasonAr: "",
+      activity: "",
+      activityAr: "",
+      activityAddress: "",
+      activityAddressAr: "",
       nif: "",
       nis: "",
       ai: "",
       rc: "",
-       bp: "",
+      bp: "",
+      inspection: "",
+      derection: "",
+      taxRevenue: "",
+      taxInspectionAr: "",
+      taxRevenueAr: "",
+      registrationDate: "",
       casnos_n: "",
-      casnos_password: "",
       casnos_lieu: "",
+      casnos_password: "",
       cnas_n: "",
-      cnas_password: "",
       cnas_lieu: "",
-      cacobathph_n:"",
-      cacobathph_password: "",
+      cnas_password: "",
+      cacobathph_n: "",
       cacobathph_lieu: "",
+      cacobathph_password: "",
+      fileStatus: "",
+      fileManager: "",
+      openingDate: "",
+      closingDate: "",
+      remark: "",
       isActive: true,
-}
-         
+    },
   });
-
-  const [createdClient, setCreatedClient] = useState<any>(null);
-
-const [openServices, setOpenServices] = useState(false);
 
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isSubmitting },
+    watch,
+    setValue,
   } = form;
 
-  async function onSubmit(data: ClientFormData) {
+  const onSubmit: SubmitHandler<ClientFormData> = async (data) => {
     try {
       const res = await fetch("/api/clients", {
         method: "POST",
@@ -76,282 +132,137 @@ const [openServices, setOpenServices] = useState(false);
 
       const result = await res.json();
 
-      if (!result.success) {
-        toast.error(result.message);
+      if (!res.ok || !result.success) {
+        toast.error(result.message || "Impossible d'ajouter le client.");
         return;
       }
 
-      setCreatedClient(result.client);
-
-      toast.success("تمت إضافة الزبون بنجاح");
-
-    
-
-      
-
+      toast.success("Client ajouté avec succès.");
+      form.reset();
+      onSuccess?.();
     } catch (error) {
       console.error(error);
-      toast.error("حدث خطأ أثناء حفظ البيانات");
+      toast.error("Une erreur est survenue lors de l'enregistrement.");
     }
-  }
+  };
 
   return (
-   
-<form
-  onSubmit={handleSubmit(onSubmit)}
-  className="flex flex-col space-y-4"
->
-  {/* الحقول القابلة للتمرير */}
-  <div className="max-h-[70vh] overflow-y-auto pr-3">
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col space-y-4">
+      <div className="max-h-[70vh] overflow-y-auto pr-2">
 
-      {/* اللقب */}
-      <div>
-        <label className="block mb-2 font-medium">
-          nom
-        </label>
-        <Input
-          placeholder="saisir le nom"
-          {...register("lastName")}
-        />
-        {errors.lastName && (
-          <p className="text-red-500 text-sm mt-1">
-            {errors.lastName.message}
-          </p>
-        )}
+        <Section title="1. Informations générales">
+          <div>
+            <label className="mb-2 block text-sm font-medium">Type de client</label>
+            <select
+              className="h-10 w-full rounded-md border bg-background px-3"
+              {...register("clientType")}
+            >
+              <option value="personne_physique">Personne physique</option>
+              <option value="personne_morale">Personne morale</option>
+            </select>
+          </div>
+
+          <Field label="Code client" name="code_client" register={register} />
+
+          <div>
+            <label className="mb-2 block text-sm font-medium">Nom *</label>
+            <Input placeholder="Saisir le nom" {...register("lastName")} />
+            {errors.lastName && (
+              <p className="mt-1 text-sm text-red-500">{errors.lastName.message}</p>
+            )}
+          </div>
+
+          <div>
+            <label className="mb-2 block text-sm font-medium">Prénom *</label>
+            <Input placeholder="Saisir le prénom" {...register("firstName")} />
+            {errors.firstName && (
+              <p className="mt-1 text-sm text-red-500">{errors.firstName.message}</p>
+            )}
+          </div>
+
+          <Field label="Téléphone fixe" name="contact" register={register} />
+          <Field label="Téléphone mobile 1" name="mobile" register={register} />
+          <Field label="Téléphone mobile 2" name="mobile2" register={register} />
+          <Field label="Adresse e-mail" name="email" register={register} type="email" />
+          <Field label="Adresse personnelle" name="address" register={register} />
+          <Field label="Adresse personnelle (arabe)" name="addressAr" register={register} />
+          <Field label="Wilaya" name="wilaya" register={register} />
+          <Field label="Wilaya (arabe)" name="wilayaAr" register={register} />
+          <Field label="Pays" name="country" register={register} />
+        </Section>
+
+        <Section title="2. Informations commerciales et juridiques">
+          <Field label="Nom commercial" name="tradeName" register={register} />
+          <Field label="Nom commercial (arabe)" name="tradeNameAr" register={register} />
+          <Field label="Raison sociale" name="socialReason" register={register} />
+          <Field label="Raison sociale (arabe)" name="socialReasonAr" register={register} />
+          <Field label="Activité" name="activity" register={register} />
+          <Field label="Activité (arabe)" name="activityAr" register={register} />
+          <Field label="Adresse de l'activité" name="activityAddress" register={register} />
+          <Field label="Adresse de l'activité (arabe)" name="activityAddressAr" register={register} />
+        </Section>
+
+        <Section title="3. Informations fiscales et administratives">
+          <Field label="NIF" name="nif" register={register} />
+          <Field label="NIS" name="nis" register={register} />
+          <Field label="AI" name="ai" register={register} />
+          <Field label="Registre de commerce (RC)" name="rc" register={register} />
+          <Field label="Boîte postale (BP)" name="bp" register={register} />
+          <Field label="Direction" name="derection" register={register} />
+          <Field label="Inspection des impôts" name="inspection" register={register} />
+          <Field label="Recette des impôts" name="taxRevenue" register={register} />
+          <Field label="Inspection des impôts (arabe)" name="taxInspectionAr" register={register} />
+          <Field label="Recette des impôts (arabe)" name="taxRevenueAr" register={register} />
+          <Field label="Date d'inscription" name="registrationDate" register={register} type="date" />
+        </Section>
+
+        <Section title="4. Informations sociales">
+          <Field label="Numéro CASNOS" name="casnos_n" register={register} />
+          <Field label="Agence CASNOS" name="casnos_lieu" register={register} />
+          <Field label="Mot de passe CASNOS" name="casnos_password" register={register} type="password" />
+
+          <Field label="Numéro CNAS" name="cnas_n" register={register} />
+          <Field label="Agence CNAS" name="cnas_lieu" register={register} />
+          <Field label="Mot de passe CNAS" name="cnas_password" register={register} type="password" />
+
+          <Field label="Numéro CACOBATPH" name="cacobathph_n" register={register} />
+          <Field label="Agence CACOBATPH" name="cacobathph_lieu" register={register} />
+          <Field label="Mot de passe CACOBATPH" name="cacobathph_password" register={register} type="password" />
+        </Section>
+
+        <Section title="5. Gestion du dossier">
+          <Field label="État du dossier" name="fileStatus" register={register} />
+          <Field label="Gestionnaire du dossier" name="fileManager" register={register} />
+          <Field label="Date d'ouverture du dossier" name="openingDate" register={register} type="date" />
+          <Field label="Date de clôture du dossier" name="closingDate" register={register} type="date" />
+
+          <div className="sm:col-span-2">
+            <label className="mb-2 block text-sm font-medium">Observations</label>
+            <textarea
+              rows={3}
+              placeholder="Saisir vos observations..."
+              className="w-full rounded-md border bg-background p-3"
+              {...register("remark")}
+            />
+          </div>
+        </Section>
       </div>
 
-      {/* الاسم */}
-      <div>
-        <label className="block mb-2 font-medium">
-          prenom
-        </label>
-        <Input
-          placeholder="saisir le prenom"
-          {...register("firstName")}
+      <div className="flex items-center gap-3">
+        <Checkbox
+          checked={watch("isActive") ?? true}
+          onCheckedChange={(checked) =>
+            setValue("isActive", Boolean(checked), { shouldDirty: true })
+          }
         />
-        {errors.firstName && (
-          <p className="text-red-500 text-sm mt-1">
-            {errors.firstName.message}
-          </p>
-        )}
+        <label className="text-sm font-medium">Client actif</label>
       </div>
 
-      {/* العنوان */}
-      <div>
-        <label className="block mb-2 font-medium">
-          address
-        </label>
-        <Input
-          placeholder="saisir l'adresse"
-          {...register("address")}
-        />
+      <div className="flex justify-end pt-3">
+        <Button type="submit" disabled={isSubmitting}>
+          {isSubmitting ? "Enregistrement..." : "Enregistrer le client"}
+        </Button>
       </div>
-
-      {/* رقم الهاتف */}
-      <div>
-        <label className="block mb-2 font-medium">
-          N_telephone
-        </label>
-        <Input
-          placeholder="saisir le numéro de téléphone"
-          {...register("contact")}
-        />
-      </div>
-
-      {/* Direction */}
-      <div>
-        <label className="block mb-2 font-medium">
-          direction
-        </label>
-        <Input
-          placeholder="saisir la direction"
-          {...register("derection")}
-        />
-      </div>
-
-      {/* Inspection */}
-      <div>
-        <label className="block mb-2 font-medium">
-          inspection
-        </label>
-        <Input
-          placeholder="saisir l'inspection"
-          {...register("inspection")}
-        />
-      </div>
-
-      {/* NIF */}
-      <div>
-        <label className="block mb-2 font-medium">
-          NIF
-        </label>
-        <Input
-          placeholder="NIF"
-          {...register("nif")}
-        />
-      </div>
-
-      {/* NIS */}
-      <div>
-        <label className="block mb-2 font-medium">
-          NIS
-        </label>
-        <Input
-          placeholder="NIS"
-          {...register("nis")}
-        />
-      </div>
-
-      {/* AI */}
-      <div>
-        <label className="block mb-2 font-medium">
-          AI
-        </label>
-        <Input
-          placeholder="AI"
-          {...register("ai")}
-        />
-      </div>
-
-      {/* RC */}
-      <div>
-        <label className="block mb-2 font-medium">
-          RC
-        </label>
-        <Input
-          placeholder="RC"
-          {...register("rc")}
-        />
-      </div>
-
-      {/* BP */}
-      <div>
-        <label className="block mb-2 font-medium">
-          BP
-        </label>
-        <Input
-          placeholder="BP"
-          {...register("bp")}
-        />
-      </div>
-
-      {/* CASNOS */}
-      <div>
-        <label className="block mb-2 font-medium">
-          CASNOS_N
-        </label>
-        <Input
-          placeholder="CASNOS_N"
-          {...register("casnos_n")}
-        />
-      </div>
-
-      <div>
-        <label className="block mb-2 font-medium">
-          CASNOS_PASSWORD
-        </label>
-        <Input
-          type="password"
-          placeholder="CASNOS_PASSWORD"
-          {...register("casnos_password")}
-        />
-      </div>
-
-      <div>
-        <label className="block mb-2 font-medium">
-          CASNOS_LIEU
-        </label>
-        <Input
-          placeholder=""
-          {...register("casnos_lieu")}
-        />
-      </div>
-
-      {/* CNAS */}
-      <div>
-        <label className="block mb-2 font-medium">
-          CNAS_N
-        </label>
-        <Input
-          placeholder="CNAS_N"
-          {...register("cnas_n")}
-        />
-      </div>
-
-      <div>
-        <label className="block mb-2 font-medium">
-          CNAS_PASSWORD
-        </label>
-        <Input
-          type="password"
-          placeholder="CNAS_PASSWORD"
-          {...register("cnas_password")}
-        />
-      </div>
-
-      <div>
-        <label className="block mb-2 font-medium">
-          CNAS_LIEU
-        </label>
-        <Input
-          placeholder="CNAS_LIEU"
-          {...register("cnas_lieu")}
-        />
-      </div>
-
-      {/* CACOBATPH */}
-      <div>
-        <label className="block mb-2 font-medium">
-          CACOBATPH_N
-        </label>
-        <Input
-          placeholder="CACOBATPH_N"
-          {...register("cacobathph_n")}
-        />
-      </div>
-
-      <div>
-        <label className="block mb-2 font-medium">
-          CACOBATPH_PASSWORD
-        </label>
-        <Input
-          type="password"
-          placeholder="CACOBATPH_PASSWORD"
-          {...register("cacobathph_password")}
-        />
-      </div>
-
-      <div>
-        <label className="block mb-2 font-medium">
-          CACOBATPH_LIEU
-        </label>
-        <Input
-          placeholder="CACOBATPH_LIEU"
-          {...register("cacobathph_lieu")}
-        />
-      </div>
-
-    </div>
-  </div>
-
-  {/* حالة الملف */}
-  <div className="flex items-center gap-3">
-    <Checkbox
-      checked={form.watch("isActive")}
-      onCheckedChange={(checked) =>
-        form.setValue("isActive", Boolean(checked))
-      }
-    />
-    <label>ACTIVE</label>
-  </div>
-
-  {/* زر الحفظ */}
-  <div className="flex justify-end gap-3 pt-4">
-    <Button type="submit">
-      enregistrer
-    </Button>
-  </div>
-</form>
+    </form>
   );
 }
