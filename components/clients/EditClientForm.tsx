@@ -310,7 +310,7 @@ export default function EditClientForm({
           <Field label="NIS" name="nis" register={register} />
           <Field label="AI" name="ai" register={register} />
           <Field label="Registre de commerce (RC)" name="rc" register={register} />
-          <Field label="Boîte postale (BP)" name="bp" register={register} />
+          <Field label=" (BP)" name="bp" register={register} />
           <Field label="Direction" name="derection" register={register} />
           <Field label="Inspection des impôts" name="inspection" register={register} />
           <Field label="Recette des impôts" name="taxRevenue" register={register} />
