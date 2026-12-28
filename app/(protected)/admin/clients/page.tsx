@@ -758,10 +758,7 @@ Voulez-vous continuer ?`
           </table>
         </div>
 
-        <p className="text-xs text-gray-500 p-3 border-t">
-          Faites défiler horizontalement pour consulter toutes les colonnes
-          et verticalement pour consulter tous les clients.
-        </p>
+       
       </div>
 
       {/* Services du client */}
