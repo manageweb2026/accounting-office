@@ -1,3 +1,4 @@
+
 import { NextRequest, NextResponse } from "next/server";
 
 import dbConnect from "@/lib/mongodb";
@@ -14,22 +15,9 @@ export async function PUT(
   { params }: { params: Params }
 ) {
   try {
-    // ==========================================
-    // الاتصال بقاعدة البيانات
-    // ==========================================
-
     await dbConnect();
 
-    // ==========================================
-    // المستخدم الحالي
-    // ==========================================
-
     const user = await getCurrentUser(request);
-
-    console.log("=================================");
-    console.log("TAKE TASK");
-    console.log("User:", user);
-    console.log("=================================");
 
     if (!user) {
       return NextResponse.json(
@@ -37,24 +25,15 @@ export async function PUT(
           success: false,
           message: "Utilisateur non autorisé",
         },
-        {
-          status: 401,
-        }
+        { status: 401 }
       );
     }
 
-    // ==========================================
-    // الحصول على ID المهمة
-    // ==========================================
-
     const { id } = await params;
 
-    console.log("Task ID:", id);
-    console.log("Employee ID:", user.id);
+    const body = await request.json().catch(() => ({}));
 
-    // ==========================================
-    // البحث عن المهمة
-    // ==========================================
+    const action = body.action || "take";
 
     const existingTask = await Task.findById(id);
 
@@ -64,18 +43,95 @@ export async function PUT(
           success: false,
           message: "Tâche introuvable",
         },
-        {
-          status: 404,
-        }
+        { status: 404 }
       );
     }
 
-    console.log("Task status:", existingTask.status);
-    console.log("Task employee:", existingTask.employee);
+    // ==========================================
+    // ACTION : Retourner à la secrétaire
+    // ==========================================
+
+    if (action === "return") {
+
+      // لا نسمح بإرجاع مهمة غير مرسلة للموظفين
+      if (existingTask.sentToEmployee !== true) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Cette tâche est déjà chez la secrétaire",
+          },
+          { status: 400 }
+        );
+      }
+
+      // إذا كانت المهمة مأخوذة، يجب أن تكون للموظف الحالي
+      if (
+        existingTask.employee &&
+        existingTask.employee.toString() !== user.id.toString()
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Cette tâche appartient à un autre employé",
+          },
+          { status: 403 }
+        );
+      }
+
+      // السماح بإرجاع المهمة سواء تم أخذها أم لا
+      const task = await Task.findOneAndUpdate(
+        {
+          _id: id,
+          sentToEmployee: true,
+          $or: [
+            { employee: null },
+            { employee: { $exists: false } },
+            { employee: user.id },
+          ],
+        },
+        {
+          $set: {
+            sentToEmployee: false,
+            employee: null,
+            assignedAt: null,
+            status: "nouvelle",
+          },
+        },
+        {
+          new: true,
+        }
+      );
+
+      if (!task) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Impossible de retourner cette tâche",
+          },
+          { status: 409 }
+        );
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: "Tâche retournée à la secrétaire avec succès",
+        task,
+      });
+    }
 
     // ==========================================
-    // التحقق هل المهمة مأخوذة مسبقًا
+    // ACTION : Prendre une tâche
     // ==========================================
+
+    if (action !== "take") {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Action invalide",
+        },
+        { status: 400 }
+      );
+    }
 
     if (existingTask.employee) {
       return NextResponse.json(
@@ -83,15 +139,9 @@ export async function PUT(
           success: false,
           message: "Cette tâche est déjà prise",
         },
-        {
-          status: 409,
-        }
+        { status: 409 }
       );
     }
-
-    // ==========================================
-    // التحقق من حالة المهمة
-    // ==========================================
 
     if (
       existingTask.status !== "nouvelle" &&
@@ -104,24 +154,15 @@ export async function PUT(
             "Cette tâche ne peut pas être prise car son statut est : " +
             existingTask.status,
         },
-        {
-          status: 400,
-        }
+        { status: 400 }
       );
     }
-
-    // ==========================================
-    // أخذ المهمة بشكل آمن
-    // ==========================================
 
     const task = await Task.findOneAndUpdate(
       {
         _id: id,
-
-        // المهمة لم يأخذها أي موظف
         employee: null,
-
-        // السماح للحالتين
+        sentToEmployee: true,
         status: {
           $in: ["nouvelle", "en_attente"],
         },
@@ -138,10 +179,6 @@ export async function PUT(
       }
     );
 
-    // ==========================================
-    // إذا فشل التحديث
-    // ==========================================
-
     if (!task) {
       return NextResponse.json(
         {
@@ -149,25 +186,13 @@ export async function PUT(
           message:
             "Cette tâche vient probablement d'être prise par un autre employé.",
         },
-        {
-          status: 409,
-        }
+        { status: 409 }
       );
     }
 
-    // ==========================================
-    // نجاح
-    // ==========================================
-
-    console.log("Tâche prise avec succès:", task._id);
-    console.log("Employé:", task.employee);
-    console.log("Status:", task.status);
-
     return NextResponse.json({
       success: true,
-
       message: "Tâche prise avec succès",
-
       task: {
         _id: task._id,
         employee: task.employee,
@@ -175,26 +200,20 @@ export async function PUT(
         assignedAt: task.assignedAt,
       },
     });
+
   } catch (error) {
-    console.error("=================================");
-    console.error("ERREUR TAKE TASK");
-    console.error(error);
-    console.error("=================================");
+    console.error("ERREUR TASK:", error);
 
     return NextResponse.json(
       {
         success: false,
-
         message: "Erreur serveur",
-
         error:
           error instanceof Error
             ? error.message
             : "Erreur inconnue",
       },
-      {
-        status: 500,
-      }
+      { status: 500 }
     );
   }
 }

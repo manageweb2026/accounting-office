@@ -111,6 +111,7 @@ export async function GET(
         "client",
         "firstName lastName nif nis na rc"
       )
+      .populate("service", "name Prix_Agent")
       .populate(
         "service",
         "name"

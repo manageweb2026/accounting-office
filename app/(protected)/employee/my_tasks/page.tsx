@@ -1,93 +1,172 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
 
+type Client = {
+  firstName?: string;
+  lastName?: string;
+  nif?: string;
+  nis?: string;
+  na?: string;
+  rc?: string;
+  code_client?: string;
+  contact?: string;
+  mobile?: string;
+  mobile2?: string;
+  email?: string;
+  address?: string;
+  wilaya?: string;
+  tradeName?: string;
+  socialReason?: string;
+  activity?: string;
+  ai?: string;
+  bp?: string;
+};
+
+type Service = {
+  name?: string;
+  description?: string;
+  direction?: string;
+};
 
 type Task = {
   _id: string;
-  client: {
-    firstName: string;
-    lastName: string;
-     nif:string;
-    nis:string;
-    na:string;
-    rc:string;
-  }| null;
-
-  service: {
-    name: string;
-  }| null;
-
-   assignedAt: string | null;
-
-  dueDate: string;
-  status: string;
+  client: Client | null;
+  service: Service | null;
+  assiette?: number;
+  montant?: number;
+  clientPrice?: number;
+  employeePrice?: number;
+  dueDate?: string | null;
+  assignedAt?: string | null;
+  createdAt?: string | null;
+  notes?: string;
+  status?: string;
 };
+
+function display(value?: string | number | null): string {
+  if (value === undefined || value === null || value === "") {
+    return "-";
+  }
+  return String(value);
+}
+
+function formatNumber(value?: number | null): string {
+  if (value === undefined || value === null) return "-";
+
+  return new Intl.NumberFormat("fr-FR").format(value);
+}
+
+function formatDate(value?: string | null): string {
+  if (!value) return "-";
+
+  const date = new Date(value);
+
+  if (isNaN(date.getTime())) return "-";
+
+  return date.toLocaleDateString("fr-FR");
+}
 
 export default function MyTasksPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
-  console.log("Tasks:", tasks);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     loadTasks();
   }, []);
 
-
   async function loadTasks() {
-  try {
-    const res = await fetch("/api/employee/my_tasks", {
-      credentials: "include",
-    });
+    try {
+      setLoading(true);
 
-    const data = await res.json();
+      const res = await fetch("/api/employee/my_tasks", {
+        credentials: "include",
+      });
 
-    if (data.success) {
-      setTasks(data.tasks);
+      const data = await res.json();
+
+      if (data.success) {
+        setTasks(data.tasks || []);
+      }
+    } catch (error) {
+      console.error("Erreur lors du chargement des tâches:", error);
+    } finally {
+      setLoading(false);
     }
-  } catch (error) {
-    console.error("خطأ في تحميل المهام:", error);
   }
-}
 
- 
-async function terminerTask(id: string) {
-  try {
-    console.log("🔵 بدء إنهاء المهمة:", id);
+  // Retourner la tâche à la secrétaire
+  async function sendTaskToSecretaire(id: string) {
+    const confirmed = window.confirm(
+      "Voulez-vous vraiment retourner cette tâche à la secrétaire ?"
+    );
 
-    const res = await fetch(`/api/employee/tasks/${id}/complete`, {
-      method: "PATCH",
-      credentials: "include",
-    });
+    if (!confirmed) return;
 
-    console.log("📡 HTTP status:", res.status);
+    try {
+      const res = await fetch(`/api/employee/tasks/${id}/take`, {
+        method: "PUT",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          action: "return",
+        }),
+      });
 
-    const data = await res.json();
+      const data = await res.json();
 
-    console.log("📥 API response:", data);
+      if (!res.ok || !data.success) {
+        alert(data.message || "Erreur lors du retour de la tâche");
+        return;
+      }
 
-    if (!res.ok) {
-      alert(data.message || "حدث خطأ أثناء إنهاء المهمة");
-      return;
-    }
-
-    if (data.success) {
-      alert("تم إنهاء المهمة بنجاح");
-
-      // إزالة المهمة من القائمة مباشرة
+      // Supprimer immédiatement la tâche de la liste
       setTasks((currentTasks) =>
         currentTasks.filter((task) => task._id !== id)
       );
 
-      return;
+    } catch (error) {
+      console.error("Erreur:", error);
+      alert("Erreur serveur");
     }
-
-    alert(data.message || "لم يتم إنهاء المهمة");
-
-  } catch (error) {
-    console.error("❌ خطأ أثناء إنهاء المهمة:", error);
-    alert("حدث خطأ في الاتصال بالخادم");
   }
-}
+
+  // Terminer la tâche
+  async function terminerTask(id: string) {
+    const confirmed = window.confirm(
+      "Voulez-vous vraiment terminer cette tâche ?"
+    );
+
+    if (!confirmed) return;
+
+    try {
+      const res = await fetch(`/api/employee/tasks/${id}/complete`, {
+        method: "PATCH",
+        credentials: "include",
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || !data.success) {
+        alert(data.message || "Erreur lors de la clôture de la tâche");
+        return;
+      }
+
+      // Supprimer immédiatement la tâche de la liste
+      setTasks((currentTasks) =>
+        currentTasks.filter((task) => task._id !== id)
+      );
+
+      alert("Tâche terminée avec succès");
+
+    } catch (error) {
+      console.error("Erreur lors de la clôture:", error);
+      alert("Erreur de connexion au serveur");
+    }
+  }
 
   return (
     <div className="p-6">
@@ -96,139 +175,222 @@ async function terminerTask(id: string) {
         Mes tâches
       </h1>
 
-      <table className="w-full border">
+      {loading ? (
+        <p className="text-gray-500 text-center p-6">
+          Chargement des tâches...
+        </p>
+      ) : (
+        <div className="w-full overflow-x-auto border rounded-lg">
 
-        <thead className="bg-gray-100">
-          <tr>
-            <th className="border p-3">
-              Client
-            </th>
+          <table className="min-w-max w-full border-collapse text-sm">
 
-              <th className="border p-3">
-              Nif
-            </th>
+            <thead className="bg-gray-100 sticky top-0 z-10">
 
+              <tr>
+                <th className="border p-3">Code client</th>
+                <th className="border p-3">Client</th>
+                <th className="border p-3">NIF</th>
+                <th className="border p-3">NIS</th>
+                <th className="border p-3">NA</th>
+                <th className="border p-3">RC</th>
+                <th className="border p-3">AI</th>
+                <th className="border p-3">BP</th>
 
-            <th className="border p-3">
-              Nis
-            </th>
+                <th className="border p-3">Téléphone</th>
+                <th className="border p-3">Mobile</th>
+                <th className="border p-3">Mobile 2</th>
+                <th className="border p-3">E-mail</th>
+                <th className="border p-3">Adresse</th>
+                <th className="border p-3">Wilaya</th>
 
+                <th className="border p-3">Nom commercial</th>
+                <th className="border p-3">Raison sociale</th>
+                <th className="border p-3">Activité</th>
 
-            <th className="border p-3">
-              Na
-            </th>
+                <th className="border p-3">Service</th>
+                <th className="border p-3">Direction</th>
 
-              <th className="border p-3">
-              Rc
-            </th>
+                <th className="border p-3">Assiette</th>
+                <th className="border p-3">Montant</th>
 
+                <th className="border p-3">Prix client</th>
+                <th className="border p-3">Prix employé</th>
 
-            <th className="border p-3">
-              Service
-            </th>
+                <th className="border p-3">Date de création</th>
+                <th className="border p-3">Date limite</th>
+                <th className="border p-3">Date de travail</th>
 
-            <th className="border p-3">
-              Date de travail
-            </th>
+                <th className="border p-3">Notes</th>
+                <th className="border p-3">Action</th>
+              </tr>
 
-            <th className="border p-3">
-              Statut
-            </th>
+            </thead>
 
-            <th className="border p-3">
-              Action
-            </th>
-          </tr>
-        </thead>
+            <tbody>
 
-        <tbody>
+              {tasks.map((task) => (
 
-          {tasks.map((task) => (
+                <tr
+                  key={task._id}
+                  className="hover:bg-gray-50"
+                >
 
-            <tr key={task._id}>
+                  <td className="border p-3">
+                    {display(task.client?.code_client)}
+                  </td>
 
-              <td className="border p-3">
-              {task.client?.firstName} {task.client?.lastName}
-              </td>
+                  <td className="border p-3 whitespace-nowrap">
+                    {task.client
+                      ? `${task.client.firstName || ""} ${task.client.lastName || ""}`.trim()
+                      : "Client supprimé"}
+                  </td>
 
-                {/* NIF */}
-      <td className="border p-3">
-        {task.client?.nif || "-"}
-      </td>
+                  <td className="border p-3">
+                    {display(task.client?.nif)}
+                  </td>
 
-      {/* NIS */}
-      <td className="border p-3">
-        {task.client?.nis || "-"}
-      </td>
+                  <td className="border p-3">
+                    {display(task.client?.nis)}
+                  </td>
 
-      {/* NA */}
-      <td className="border p-3">
-        {task.client?.na || "-"}
-      </td>
+                  <td className="border p-3">
+                    {display(task.client?.na)}
+                  </td>
 
-      {/* RC */}
-      <td className="border p-3">
-        {task.client?.rc || "-"}
-      </td>
+                  <td className="border p-3">
+                    {display(task.client?.rc)}
+                  </td>
 
-              <td className="border p-3">
-                {task.service?.name}
-              </td>
+                  <td className="border p-3">
+                    {display(task.client?.ai)}
+                  </td>
 
-           {/* Date de travail */}
-      <td className="border p-3">
-        {task.assignedAt
-          ? new Date(task.assignedAt).toLocaleDateString("fr-FR")
-          : "-"}
-</td>
+                  <td className="border p-3">
+                    {display(task.client?.bp)}
+                  </td>
 
-              <td className="border p-3">
+                  <td className="border p-3">
+                    {display(task.client?.contact)}
+                  </td>
 
-                <span className="bg-blue-600 text-white px-2 py-1 rounded text-sm">
-                  En cours
-                </span>
+                  <td className="border p-3">
+                    {display(task.client?.mobile)}
+                  </td>
 
-              </td>
+                  <td className="border p-3">
+                    {display(task.client?.mobile2)}
+                  </td>
 
-              <td className="border p-3">
+                  <td className="border p-3">
+                    {display(task.client?.email)}
+                  </td>
 
-          
+                  <td className="border p-3">
+                    {display(task.client?.address)}
+                  </td>
 
- 
+                  <td className="border p-3">
+                    {display(task.client?.wilaya)}
+                  </td>
 
- <button
-  onClick={() => terminerTask(task._id)}
-  style={{
-    backgroundColor: "green",
-    color: "white",
-    padding: "8px",
-    borderRadius: "5px",
-  }}
->
-  Terminer
-</button>
-</td>
+                  <td className="border p-3">
+                    {display(task.client?.tradeName)}
+                  </td>
 
-         
+                  <td className="border p-3">
+                    {display(task.client?.socialReason)}
+                  </td>
 
-            </tr>
+                  <td className="border p-3">
+                    {display(task.client?.activity)}
+                  </td>
 
-          ))}
+                  <td className="border p-3">
+                    {display(task.service?.name)}
+                  </td>
 
-          {tasks.length === 0 && (
-            <tr>
-              <td
-                colSpan={5}
-                className="text-center p-6 text-gray-500"
-              >
-                Aucune tâche en cours.
-              </td>
-            </tr>
-          )}
+                  <td className="border p-3">
+                    {display(task.service?.direction)}
+                  </td>
 
-        </tbody>
+                  <td className="border p-3 font-semibold">
+                    {formatNumber(task.assiette)}
+                  </td>
 
-      </table>
+                  <td className="border p-3 font-semibold">
+                    {formatNumber(task.montant)}
+                  </td>
+
+                  <td className="border p-3">
+                    {formatNumber(task.clientPrice)}
+                  </td>
+
+                  <td className="border p-3">
+                    {formatNumber(task.employeePrice)}
+                  </td>
+
+                  <td className="border p-3 whitespace-nowrap">
+                    {formatDate(task.createdAt)}
+                  </td>
+
+                  <td className="border p-3 whitespace-nowrap">
+                    {formatDate(task.dueDate)}
+                  </td>
+
+                  <td className="border p-3 whitespace-nowrap">
+                    {formatDate(task.assignedAt)}
+                  </td>
+
+                  <td className="border p-3">
+                    {display(task.notes)}
+                  </td>
+
+                  {/* Actions */}
+                  <td className="border p-2">
+                    <div className="flex items-center gap-2">
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          sendTaskToSecretaire(task._id)
+                        }
+                        className="bg-green-600 text-white px-2 py-1 text-xs rounded-md hover:bg-green-700 whitespace-nowrap"
+                      >
+                        Envoyer à secrétaire
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => terminerTask(task._id)}
+                        className="bg-blue-600 text-white px-2 py-1 text-xs rounded-md hover:bg-blue-700 whitespace-nowrap"
+                      >
+                        Terminer
+                      </button>
+
+                    </div>
+                  </td>
+
+                </tr>
+
+              ))}
+
+              {tasks.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={28}
+                    className="text-center p-6 text-gray-500"
+                  >
+                    Aucune tâche en cours.
+                  </td>
+                </tr>
+              )}
+
+            </tbody>
+
+          </table>
+
+        </div>
+      )}
 
     </div>
   );

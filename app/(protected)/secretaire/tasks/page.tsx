@@ -531,6 +531,38 @@ async function sendTaskToEmployee(taskId: string) {
   }
 }
 
+async function sendTaskToSecretaire(id: string) {
+  try {
+    const confirmed = window.confirm(
+      "Voulez-vous vraiment retourner cette tâche à la secrétaire ?"
+    );
+
+    if (!confirmed) return;
+
+    const res = await fetch(
+      `/api/employee/tasks/${id}/send-to-secretaire`,
+      {
+        method: "PUT",
+      }
+    );
+
+    const data = await res.json();
+
+    if (!res.ok || !data.success) {
+      alert(data.message || "Erreur lors du retour de la tâche");
+      return;
+    }
+
+    alert("Tâche envoyée à la secrétaire avec succès");
+
+    await loadTasks();
+
+  } catch (error) {
+    console.error(error);
+    alert("Erreur serveur");
+  }
+}
+
 
 
   // ==========================================
